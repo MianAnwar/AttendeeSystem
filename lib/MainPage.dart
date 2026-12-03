@@ -20,6 +20,7 @@ class MainPage extends StatefulWidget {
 class _MainPageState extends State<MainPage> {
   String scanError = "";
   String scanInfo = "";
+  bool _isBusy = false;
 
   final DatabaseServices _dServce = DatabaseServices();
 
@@ -105,21 +106,23 @@ class _MainPageState extends State<MainPage> {
   }
 
   void _continueToScan() async {
-    bool correctCredentials = true;
-    if (correctCredentials) {
-      String barcode = "";
-      barcode = await scanner.scan();
+    if (_isBusy) return;
+    _isBusy = true;
+    try {
+      String barcode = await scanner.scan();
 
-      if (barcode != "") {
+      if (barcode != null && barcode != "") {
         setState(() {
           this.scanInfo = barcode;
         });
-        proceedToSubmitToFB();
+        await proceedToSubmitToFB();
       }
+    } finally {
+      _isBusy = false;
     }
   }
 
-  void proceedToSubmitToFB() async {
+  Future<void> proceedToSubmitToFB() async {
     ///////////////////////////////////////
     // code here to put data to firebase //
 
@@ -128,10 +131,15 @@ class _MainPageState extends State<MainPage> {
       dynamic v =
           await _dServce.addUserAttendence(MainPage.email, this.scanInfo);
       CircularProgressIndicator();
-      if (v == null || v == -1) {
+      if (v == 0) {
         setState(() {
           this.scanError =
-              "\n\nystem could not submit your attendence! \nOR\n\t You have already Submitted your Attendence. \nCheck Internet Connectivity! \nContact Devleoper";
+              "\n\nYou have already Submitted your Attendence today.";
+        });
+      } else if (v == null || v == -1) {
+        setState(() {
+          this.scanError =
+              "\n\nSystem could not submit your attendence! \nCheck Internet Connectivity! \nContact Devleoper";
         });
       } else if (v == 1) {
         setState(() {
